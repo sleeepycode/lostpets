@@ -1,32 +1,83 @@
-# React + TypeScript + Vite
+# LostPets — лабораторная работа №3
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+## Тема
+Архитектура frontend и динамический интерфейс на React, TypeScript, Material UI и React Router.
 
-Currently, two official plugins are available:
+## Запуск
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+В папке `frontend`:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm install
+npm run dev
+npm run build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Открыть URL, который напечатает Vite (обычно <http://localhost:5173/>).
+
+## Структура (упрощённая Feature-Sliced Design)
+
+```text
+src/
+├── app/
+│   ├── layout/AppShell.tsx       # Шапка, адаптивная навигация, Drawer
+│   └── navigation.ts            # Список пунктов меню
+├── pages/
+│   ├── HomePage.tsx             # Главная, счётчики и последние объявления
+│   ├── AnimalsPage.tsx          # Каталог и фильтры
+│   ├── AnimalDetailsPage.tsx    # Подробности объявления по ID из URL
+│   ├── CreateAnimalPage.tsx     # Представление формы
+│   ├── SearchPhotoPage.tsx      # Демонстрационный поиск по виду
+│   └── NotFoundPage.tsx         # Неизвестный маршрут
+├── features/
+│   ├── animal-search/ui/AnimalFilters.tsx     # Фильтры пользователя
+│   ├── animal-create/model/useAnimalForm.ts  # Валидация, отправка, фото
+│   └── photo-search/model/usePhotoPreview.ts # Загрузка и preview
+├── entities/animal/
+│   ├── model/animalStore.ts     # Тип Animal, данные, localStorage
+│   └── ui/AnimalCard.tsx        # Переиспользуемая карточка
+├── shared/
+│   ├── lib/useAnimals.ts        # Загрузка данных/ошибка/повтор
+│   ├── lib/prepareImage.ts      # Масштабирование Canvas, JPEG
+│   └── ui/DataState.tsx         # Загрузка, ошибка, пустые результаты
+├── data/animals.ts             # Совместимость с импортами из ЛР1
+├── App.tsx                     # Объявление маршрутов
+└── main.tsx                    # BrowserRouter, React root (не менялся)
+```
+
+Это упрощённая структура FSD: `app` — настройка приложения, `pages` — экраны, `features` — пользовательские действия, `entities` — предметная область, `shared` — общий код. Полное соблюдение FSD не требуется по методичке.
+
+## Динамическое поведение
+
+- **Поиск в каталоге:** `useState`, `filter`, `some`, `includes`; добавлены фильтры вида и статуса и сброс.
+- **Создание:** значения контролируемой формы, проверка обязательных полей и допустимого формата/размера фото; `Collapse` для сообщений об ошибке.
+- **Загрузка:** `useAnimals` асинхронно читает данные из браузера с небольшой демонстрационной задержкой; состояния `loading`, `error`, `empty`; `DataState` показывает индикатор, сообщение и кнопку повтора. При повреждённом JSON — видимая ошибка.
+- **Анимация:** `Fade` при появлении результатов и CSS-поднятие карточки при наведении; предусмотрен `prefers-reduced-motion`.
+- **Повторное использование:** `AnimalCard` отображается на главной, в каталоге и в поиске по виду.
+- **Маршрутизация:** пути из ЛР1 сохранены: `/`, `/animals`, `/animals/:id`, `/create`, `/search`, `*`.
+- **Сохранение:** ключ `lostpets-animals-v1` сохранён, поэтому пользовательские объявления ЛР1 остаются доступными.
+
+Серверный API **не подключается** в этой лабораторной: методичка допускает демонстрационные данные для проверки динамического поведения. Подключение backend ЛР2 возможно в следующем этапе проекта. Поиск по фотографии пока означает подбор по выбранному виду животного, без сравнения изображений.
+
+## Пользовательские сценарии для проверки и скриншотов
+
+1. `/` — главная, карточки и счётчики.
+2. `/animals` — ввести «Москва», проверить результаты и пустую выдачу; использовать фильтры и «Сбросить».
+3. `/animals/2` — подробности Рекса; `/animals/999` — сообщение «Объявление не найдено»; `/wrong` — 404.
+4. `/create` — нажать «Опубликовать» без данных, сделать скриншот ошибки; заполнить форму, выбрать фото, сохранить и проверить переход.
+5. `/search` — выбрать фото, вид животного и показать результаты.
+6. Изменить ширину окна до мобильной: проверить кнопку меню и Drawer.
+7. В DevTools → Application → Local Storage изменить `lostpets-animals-v1` на повреждённый JSON, обновить каталог: проверить ошибку и кнопку повторения. После проверки вернуть корректные данные или удалить только этот ключ (локальные объявления будут потеряны).
+
+**Скриншоты изменённых экранов нужно сделать при запуске на компьютере** и положить в `docs/screenshots/` для сдачи; в архив не включены вымышленные изображения.
+
+## Для защиты
+
+- `main.tsx`: инициализация React, `BrowserRouter`.
+- `App.tsx`: `Route` связывает URL с компонентом; `:id` — динамический параметр.
+- `AnimalDetailsPage.tsx`: `useParams()` получает строковый ID, `Number()` преобразует тип, `find()` ищет объект.
+- `useAnimalForm.ts`: отделение поведения формы от отображения, валидация и сохранение.
+- `AnimalCard.tsx`: общий компонент вместо трёх повторяющихся карточек.
+- `useAnimals.ts`: состояния загрузки/ошибки/успеха/отсутствия данных; имитация асинхронного чтения демонстрационных данных.
+- `animalStore.ts`: данные предметной области и сохранение в localStorage.
