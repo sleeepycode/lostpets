@@ -7,7 +7,6 @@ interface AnimalCardProps {
   compact?: boolean
 }
 
-// Одна карточка для главной, каталога и результатов поиска по фото.
 export default function AnimalCard({ animal, compact = false }: AnimalCardProps) {
   return (
     <Card sx={{ borderRadius: 3, display: 'flex', flexDirection: 'column', overflow: 'hidden', height: '100%',
