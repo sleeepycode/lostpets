@@ -7,8 +7,6 @@ import CreateAnimalPage from './pages/CreateAnimalPage'
 import SearchPhotoPage from './pages/SearchPhotoPage'
 import NotFoundPage from './pages/NotFoundPage'
 
-// BrowserRouter подключён один раз в main.tsx.
-// Здесь описано соответствие URL и компонента страницы.
 export default function App() {
   return (
     <AppShell>
