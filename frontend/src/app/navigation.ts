@@ -1,4 +1,3 @@
-// Единый список для десктопного и мобильного меню.
 export const navigation = [
   { label: 'Главная', path: '/' },
   { label: 'Объявления', path: '/animals' },
