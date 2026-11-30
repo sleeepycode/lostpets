@@ -1,5 +1,3 @@
-// Подготовка пользовательского фото перед сохранением в localStorage.
-// Ограничиваем разрешение, чтобы одно объявление не занимало слишком много места.
 export function prepareImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)
