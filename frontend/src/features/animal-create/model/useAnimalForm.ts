@@ -5,7 +5,6 @@ import type { Animal } from '../../../entities/animal/model/animalStore'
 import { createAnimal } from '../../../entities/animal/model/animalStore'
 import { prepareImage } from '../../../shared/lib/prepareImage'
 
-// Хук отвечает за действия пользователя, страница — за отображение формы.
 export function useAnimalForm() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
