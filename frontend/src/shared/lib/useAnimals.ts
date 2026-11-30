@@ -2,9 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { getAnimals, STORAGE_KEY } from '../../entities/animal/model/animalStore'
 import type { Animal } from '../../entities/animal/model/animalStore'
 
-/** Демонстрационная асинхронная загрузка. В ЛР3 backend не обязателен.
- * В будущем здесь можно заменить чтение localStorage на fetch('/api/animals').
- */
 export function useAnimals() {
   const [animals, setAnimals] = useState<Animal[]>([])
   const [loading, setLoading] = useState(true)
@@ -19,11 +16,9 @@ export function useAnimals() {
 
   useEffect(() => {
     let active = true
-    // Имитация задержки позволяет показать реальное состояние загрузки в прототипе.
     const timer = window.setTimeout(() => {
       if (!active) return
       try {
-        // Ошибка повреждённого JSON показывается пользователю, а не замалчивается.
         const raw = localStorage.getItem(STORAGE_KEY)
         if (raw) {
           const parsed: unknown = JSON.parse(raw)
