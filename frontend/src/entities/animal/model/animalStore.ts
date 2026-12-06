@@ -1,3 +1,5 @@
+// Модель предметной области и локальное хранилище лабораторной №3.
+// Ключ сохраняется от ЛР1 — старые пользовательские объявления не теряются.
 export interface Animal {
   id: number
   name: string
@@ -39,6 +41,7 @@ function getSavedAnimals(): Animal[] {
     const parsed: unknown = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed.filter(isAnimal) : []
   } catch {
+    // Совместимость с ЛР1: повреждённые данные не ломают все страницы.
     return []
   }
 }
@@ -51,6 +54,7 @@ export function createAnimal(data: Omit<Animal, 'id'>): Animal {
   const saved = getSavedAnimals()
   const ids = [...demoAnimals, ...saved].map((item) => item.id)
   const animal: Animal = { ...data, id: Math.max(0, ...ids) + 1 }
+  // Сначала сериализуем и записываем — при ошибке запись не считается созданной.
   localStorage.setItem(STORAGE_KEY, JSON.stringify([...saved, animal]))
   return animal
 }

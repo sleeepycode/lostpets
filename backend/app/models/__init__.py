@@ -1,3 +1,4 @@
 from .user import User
 from .animal import Animal
-__all__ = ['User', 'Animal']
+from .auth import UserCredentials, RefreshSession
+__all__ = ['User', 'Animal', 'UserCredentials', 'RefreshSession']

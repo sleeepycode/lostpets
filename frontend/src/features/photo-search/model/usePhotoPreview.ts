@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
 
+// Локальный предпросмотр с корректной очисткой URL.createObjectURL.
 export function usePhotoPreview() {
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState('')

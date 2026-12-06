@@ -1,109 +1,80 @@
-# LostPets — лабораторная работа №2 (Backend, API, PostgreSQL)
+# LostPets — ЛР4. Аутентификация и авторизация
 
-## Архитектура
+Содержимое ZIP: `backend/` (Python FastAPI, SQLAlchemy, PostgreSQL, PyJWT, Argon2id), `frontend/` (React, TypeScript, Vite, MUI).
+Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab4`.
 
-- `app/main.py`: FastAPI, CORS, жизненный цикл, подключение маршрутов.
-- `app/api/`: HTTP-эндпоинты, параметры, статусы и ошибки.
-- `app/schemas/`: Pydantic-схемы запросов и ответов.
-- `app/models/`: ORM-модели SQLAlchemy и связи.
-- `app/crud/`: запросы на чтение данных.
-- `app/db/`: Base, engine, сессии SQLAlchemy.
-- `app/core/`: конфигурация из окружения.
-- `tests/`: проверки API; тестовая SQLite изолирована и используется **только в тестах**. Работающий backend предназначен для PostgreSQL.
+## Сначала PostgreSQL
 
-## Модель базы данных
+Требуется Python 3.11+, PostgreSQL и Node.js, совместимый с Vite 8 (Node.js 20.19+ или 22.12+).
 
-`users`: `id` (PK), `full_name`, `email` (UNIQUE), `created_at`.
-
-`animals`: `id` (PK), `owner_id` (FK -> `users.id`, ON DELETE RESTRICT), `name`, `type` (Кошка/Собака), `status` (lost/found), `city`, `description`, `photo_url`, `created_at`.
-
-Связь: **один пользователь — много объявлений**. Удаление пользователя с существующими объявлениями запрещено (HTTP 409). После удаления объявлений пользователь может быть удалён. На уровне БД есть внешний ключ и ограничения CHECK.
-
-## Быстрый запуск на Windows (PowerShell)
-
-Установите Python 3.11+ и PostgreSQL. Создайте пользователя и БД в `psql` под администратором:
+В psql под администратором создайте базу (роль `lostpets` из ЛР2 должна уже существовать):
 
 ```sql
-CREATE USER lostpets WITH PASSWORD 'ваш_сложный_пароль';
-CREATE DATABASE lostpets OWNER lostpets ENCODING 'UTF8';
+CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
 ```
 
-Находясь в папке `backend`:
+Если роль ещё не существует, сначала выполните `CREATE ROLE lostpets WITH LOGIN PASSWORD 'ваш_пароль';`. Никогда не загружайте секреты и реальные пароли в Git. Можно также указать существующую базу `lostpets` в `.env`: структура прежних таблиц сохраняется, дополнительные таблицы аутентификации будут созданы автоматически.
+
+## Backend — PowerShell (первый терминал)
 
 ```powershell
+cd C:\Projects\LostPets_Lab4\backend
 py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
-# Откройте .env и вместо CHANGE_ME укажите пароль созданного пользователя
-python -m uvicorn app.main:app --reload
+py -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-Если PowerShell запрещает Activate.ps1, запустите Python непосредственно:
+Откройте `backend/.env` и замените `CHANGE_ME` в `DATABASE_URL` на пароль роли PostgreSQL, а `JWT_SECRET=CHANGE_ME` — на **новое случайное значение**, напечатанное последней командой. Если пароль БД содержит спецсимволы @/#/:, URL-кодируйте их. Затем:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
 ```
 
-В `.env` используется URL вида:
+Проверьте `http://127.0.0.1:8000/health` и `http://127.0.0.1:8000/docs`.
 
-```env
-DATABASE_URL=postgresql+psycopg://lostpets:ВАШ_ПАРОЛЬ@localhost:5432/lostpets
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-```
-
-Если пароль содержит специальные символы (`@`, `#`, `:`), их нужно URL-кодировать. Не отправляйте `.env` в Git. Коммитить нужно только `.env.example`.
-
-При запуске FastAPI создаст таблицы в PostgreSQL посредством `Base.metadata.create_all()`. Это сделано для лабораторной; для промышленного проекта изменения схемы следует оформлять миграциями Alembic.
-
-Документация Swagger: <http://127.0.0.1:8000/docs>.
-
-## API
-
-| Метод | URL | Действие |
-| --- | --- | --- |
-| GET | `/health` | Проверка приложения |
-| POST | `/api/users` | Создать пользователя |
-| GET | `/api/users` | Список пользователей |
-| GET | `/api/users/{id}` | Один пользователь |
-| PATCH | `/api/users/{id}` | Изменить пользователя |
-| DELETE | `/api/users/{id}` | Удалить пользователя |
-| POST | `/api/animals` | Создать объявление |
-| GET | `/api/animals` | Список объявлений (`?type=Кошка&status=lost`) |
-| GET | `/api/animals/{id}` | Одно объявление |
-| PATCH | `/api/animals/{id}` | Изменить объявление |
-| DELETE | `/api/animals/{id}` | Удалить объявление |
-
-**Коды:** 200 — успешное чтение/изменение; 201 — создание; 204 — удаление; 404 — запись/владелец не найдены; 409 — конфликт уникальности или связей; 422 — некорректные параметры и тело запроса.
-
-Примеры для Swagger: сначала выполните POST `/api/users`:
-
-```json
-{"full_name":"Иван Иванов","email":"ivan@example.com"}
-```
-
-Затем POST `/api/animals` (укажите существующий `owner_id`):
-
-```json
-{"owner_id":1,"name":"Барсик","type":"Кошка","status":"lost","city":"Москва","description":"Рыжий кот потерялся рядом с парком"}
-```
-
-Проверка из папки `backend`:
+## Frontend — PowerShell (второй терминал)
 
 ```powershell
-python -m pytest -q
+cd C:\Projects\LostPets_Lab4\frontend
+npm install
+npm run dev
 ```
 
-Тесты проверяют CRUD, фильтры, 404, 409, 422, внешний ключ и удаление связанных записей. Они изолированы от рабочей PostgreSQL-базы.
+Откройте адрес Vite (обычно `http://localhost:5173`). При необходимости задайте API URL в `frontend/.env.local` как `VITE_API_URL=http://127.0.0.1:8000`.
 
-## Контрольные вопросы
+## Проверка
 
-- **Маршрут API** — сочетание HTTP-метода и пути (`POST /api/animals`), которое вызывает определённую серверную функцию.
-- **Pydantic-схема** — описание допустимых входных и выходных данных с валидацией.
-- **SQLAlchemy-модель** — Python-класс, сопоставленный с таблицей SQL.
-- **Сессия SQLAlchemy** — единица взаимодействия с БД, транзакций и фиксации изменений.
-- **Первичный ключ** — уникальный идентификатор записи (`id`).
-- **Внешний ключ** — ссылка на связанную запись (`owner_id`).
-- **CRUD** — Create, Read, Update, Delete; основные операции с данными.
-- **CORS** — ограничение браузерного доступа к API с другого origin; разрешены локальные адреса frontend.
+В папке `backend` с установленными зависимостями:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+В папке `frontend`:
+
+```powershell
+npm run build
+```
+
+Формы авторизации и защищённые маршруты работают с FastAPI. Остальные экраны объявлений на этом этапе ещё используют localStorage из ЛР3 — это сделано намеренно; подключение всех экранов выполняется в ЛР5.
+
+## Безопасность и совместимость
+
+* Регистрация: `POST /api/auth/register`; вход: `POST /api/auth/login`.
+* `access_token` — JWT HS256 (по умолчанию 15 минут), `refresh_token` — криптографически случайный непрозрачный токен (7 дней), в БД хранится только SHA-256-хеш refresh-токена.
+* Пароли хешируются Argon2id. `/api/auth/refresh` одноразово меняет refresh-токен; повторное использование отвергается. `/api/auth/logout` отзывает текущую refresh-сессию.
+* Публичные запросы: GET объявлений и GET /health. Создание/изменение/удаление животных и персональные данные требуют JWT; чужие записи не разрешены.
+* В учебном frontend refresh-токен находится в sessionStorage, access-токен — в памяти. Для production рекомендуется HttpOnly Secure cookie, HTTPS, CSP и управление сеансами. Уже выданный JWT access после выхода действителен до окончания короткого срока, но refresh-токен отзывается.
+* Если у вас остался пользователь из ЛР2 без пароля, он не сможет войти, пока ему локально не установят пароль. Из папки backend: `python scripts/set_legacy_password.py --email старый@example.com`, после чего пароль вводится скрытно. Скрипт предназначен только для владельца локальной базы.
+
+## Что показать на защите
+
+1. Форма регистрации в React → авторизованный профиль.
+2. Swagger: `POST /api/auth/login` → 200 и пару токенов (сами токены на скрине закройте).
+3. Swagger: `GET /api/auth/me` без Bearer → 401, с Bearer → 200.
+4. pgAdmin: `SELECT u.id,u.email,c.password_hash FROM users u JOIN user_credentials c ON c.user_id=u.id;` (виден Argon2id-хеш, а не пароль).
+5. Swagger: `POST /api/auth/refresh` → новая пара; повторно старый refresh → 401.
+6. Выход из React и повторное использование отозванного refresh → 401.
+7. Второй пользователь пытается PATCH чужое объявление → 403.
+8. Терминал с `pytest -q` (5 тестов).

@@ -4,14 +4,14 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 
 
 class AnimalCreate(BaseModel):
-    owner_id: int = Field(gt=0)
+    model_config = ConfigDict(extra='forbid')
+    owner_id: int | None = Field(default=None, gt=0)  # legacy clients; never trusted
     name: str = Field(min_length=1, max_length=120)
     type: Literal['Кошка', 'Собака']
     status: Literal['lost', 'found']
     city: str = Field(min_length=1, max_length=120)
     description: str = Field(min_length=1, max_length=5000)
     photo_url: HttpUrl | None = None
-
 
     @field_validator('name', 'city', 'description')
     @classmethod
@@ -22,14 +22,13 @@ class AnimalCreate(BaseModel):
 
 
 class AnimalUpdate(BaseModel):
-    owner_id: int | None = Field(default=None, gt=0)
+    model_config = ConfigDict(extra='forbid')
     name: str | None = Field(default=None, min_length=1, max_length=120)
     type: Literal['Кошка', 'Собака'] | None = None
     status: Literal['lost', 'found'] | None = None
     city: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, min_length=1, max_length=5000)
     photo_url: HttpUrl | None = None
-
 
     @field_validator('name', 'city', 'description')
     @classmethod
@@ -41,7 +40,6 @@ class AnimalUpdate(BaseModel):
 
 class AnimalRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
-
     id: int
     owner_id: int
     name: str
