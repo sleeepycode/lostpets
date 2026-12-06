@@ -67,14 +67,3 @@ npm run build
 * Публичные запросы: GET объявлений и GET /health. Создание/изменение/удаление животных и персональные данные требуют JWT; чужие записи не разрешены.
 * В учебном frontend refresh-токен находится в sessionStorage, access-токен — в памяти. Для production рекомендуется HttpOnly Secure cookie, HTTPS, CSP и управление сеансами. Уже выданный JWT access после выхода действителен до окончания короткого срока, но refresh-токен отзывается.
 * Если у вас остался пользователь из ЛР2 без пароля, он не сможет войти, пока ему локально не установят пароль. Из папки backend: `python scripts/set_legacy_password.py --email старый@example.com`, после чего пароль вводится скрытно. Скрипт предназначен только для владельца локальной базы.
-
-## Что показать на защите
-
-1. Форма регистрации в React → авторизованный профиль.
-2. Swagger: `POST /api/auth/login` → 200 и пару токенов (сами токены на скрине закройте).
-3. Swagger: `GET /api/auth/me` без Bearer → 401, с Bearer → 200.
-4. pgAdmin: `SELECT u.id,u.email,c.password_hash FROM users u JOIN user_credentials c ON c.user_id=u.id;` (виден Argon2id-хеш, а не пароль).
-5. Swagger: `POST /api/auth/refresh` → новая пара; повторно старый refresh → 401.
-6. Выход из React и повторное использование отозванного refresh → 401.
-7. Второй пользователь пытается PATCH чужое объявление → 403.
-8. Терминал с `pytest -q` (5 тестов).
