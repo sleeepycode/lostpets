@@ -1,5 +1,5 @@
-// Подготовка пользовательского фото перед сохранением в localStorage.
-// Ограничиваем разрешение, чтобы одно объявление не занимало слишком много места.
+// Подготовка пользовательского фото перед отправкой на FastAPI.
+// Ограничиваем разрешение, чтобы уменьшить объём передаваемого файла.
 export function prepareImage(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file)

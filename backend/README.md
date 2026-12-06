@@ -1,7 +1,7 @@
-# LostPets — ЛР4. Аутентификация и авторизация
+# LostPets — ЛР5. Интеграция frontend и backend
 
 Содержимое ZIP: `backend/` (Python FastAPI, SQLAlchemy, PostgreSQL, PyJWT, Argon2id), `frontend/` (React, TypeScript, Vite, MUI).
-Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab4`.
+Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab5`.
 
 ## Сначала PostgreSQL
 
@@ -10,7 +10,7 @@
 В psql под администратором создайте базу (роль `lostpets` из ЛР2 должна уже существовать):
 
 ```sql
-CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
+CREATE DATABASE lostpets_lab5 OWNER lostpets ENCODING 'UTF8';
 ```
 
 Если роль ещё не существует, сначала выполните `CREATE ROLE lostpets WITH LOGIN PASSWORD 'ваш_пароль';`. Никогда не загружайте секреты и реальные пароли в Git. Можно также указать существующую базу `lostpets` в `.env`: структура прежних таблиц сохраняется, дополнительные таблицы аутентификации будут созданы автоматически.
@@ -18,7 +18,7 @@ CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
 ## Backend — PowerShell (первый терминал)
 
 ```powershell
-cd C:\Projects\LostPets_Lab4\backend
+cd C:\Projects\LostPets_Lab5\backend
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
@@ -36,7 +36,7 @@ py -c "import secrets; print(secrets.token_urlsafe(48))"
 ## Frontend — PowerShell (второй терминал)
 
 ```powershell
-cd C:\Projects\LostPets_Lab4\frontend
+cd C:\Projects\LostPets_Lab5\frontend
 npm install
 npm run dev
 ```
@@ -57,7 +57,7 @@ npm run dev
 npm run build
 ```
 
-Формы авторизации и защищённые маршруты работают с FastAPI. Остальные экраны объявлений на этом этапе ещё используют localStorage из ЛР3 — это сделано намеренно; подключение всех экранов выполняется в ЛР5.
+Каталог, подробности, создание, изменение, удаление и профиль используют настоящие API-запросы к PostgreSQL. Демонстрационные объявления и localStorage как источник данных удалены. Поиск по фото остаётся демонстрационной фильтрацией по виду, но его результаты берутся из PostgreSQL.
 
 ## Безопасность и совместимость
 
@@ -70,11 +70,13 @@ npm run build
 
 ## Что показать на защите
 
-1. Форма регистрации в React → авторизованный профиль.
-2. Swagger: `POST /api/auth/login` → 200 и пару токенов (сами токены на скрине закройте).
-3. Swagger: `GET /api/auth/me` без Bearer → 401, с Bearer → 200.
-4. pgAdmin: `SELECT u.id,u.email,c.password_hash FROM users u JOIN user_credentials c ON c.user_id=u.id;` (виден Argon2id-хеш, а не пароль).
-5. Swagger: `POST /api/auth/refresh` → новая пара; повторно старый refresh → 401.
-6. Выход из React и повторное использование отозванного refresh → 401.
-7. Второй пользователь пытается PATCH чужое объявление → 403.
-8. Терминал с `pytest -q` (5 тестов).
+1. Два запущенных терминала (FastAPI и Vite), `GET /health` и `/docs`.
+2. Форма входа / регистрации → личный кабинет.
+3. Каталог без записей: сообщение «Объявлений пока нет» (реальный GET /api/animals → []).
+4. Создать объявление с фотографией → страница созданной записи; в Swagger видно POST /api/photos и POST /api/animals.
+5. pgAdmin: `SELECT id,owner_id,name,type,status,city,photo_url FROM animals ORDER BY id;` — реальная запись.
+6. Редактирование своего объявления (изменить город) → обновлённая карточка и SQL-результат.
+7. Второй аккаунт: отсутствуют кнопки редактирования чужого объявления, а прямой PATCH → 403.
+8. Удаление своего объявления → его больше нет в каталоге и таблице.
+9. Профиль: изменение ФИО/email и выход; также показываются ошибки при некорректном вводе.
+10. Вывод `python -m pytest -q` и `npm run build`, актуальный README.
