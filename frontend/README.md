@@ -1,83 +1,80 @@
-# LostPets — лабораторная работа №3
+# LostPets — ЛР4. Аутентификация и авторизация
 
-## Тема
-Архитектура frontend и динамический интерфейс на React, TypeScript, Material UI и React Router.
+Содержимое ZIP: `backend/` (Python FastAPI, SQLAlchemy, PostgreSQL, PyJWT, Argon2id), `frontend/` (React, TypeScript, Vite, MUI).
+Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab4`.
 
-## Запуск
+## Сначала PostgreSQL
+
+Требуется Python 3.11+, PostgreSQL и Node.js, совместимый с Vite 8 (Node.js 20.19+ или 22.12+).
+
+В psql под администратором создайте базу (роль `lostpets` из ЛР2 должна уже существовать):
+
+```sql
+CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
+```
+
+Если роль ещё не существует, сначала выполните `CREATE ROLE lostpets WITH LOGIN PASSWORD 'ваш_пароль';`. Никогда не загружайте секреты и реальные пароли в Git. Можно также указать существующую базу `lostpets` в `.env`: структура прежних таблиц сохраняется, дополнительные таблицы аутентификации будут созданы автоматически.
+
+## Backend — PowerShell (первый терминал)
+
+```powershell
+cd C:\Projects\LostPets_Lab4\backend
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+py -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Откройте `backend/.env` и замените `CHANGE_ME` в `DATABASE_URL` на пароль роли PostgreSQL, а `JWT_SECRET=CHANGE_ME` — на **новое случайное значение**, напечатанное последней командой. Если пароль БД содержит спецсимволы @/#/:, URL-кодируйте их. Затем:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+Проверьте `http://127.0.0.1:8000/health` и `http://127.0.0.1:8000/docs`.
+
+## Frontend — PowerShell (второй терминал)
+
+```powershell
+cd C:\Projects\LostPets_Lab4\frontend
+npm install
+npm run dev
+```
+
+Откройте адрес Vite (обычно `http://localhost:5173`). При необходимости задайте API URL в `frontend/.env.local` как `VITE_API_URL=http://127.0.0.1:8000`.
+
+## Проверка
+
+В папке `backend` с установленными зависимостями:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
 
 В папке `frontend`:
 
 ```powershell
-npm install
-npm run dev
 npm run build
-npm run lint
 ```
 
-Открыть URL, который напечатает Vite (обычно <http://localhost:5173/>).
+Формы авторизации и защищённые маршруты работают с FastAPI. Остальные экраны объявлений на этом этапе ещё используют localStorage из ЛР3 — это сделано намеренно; подключение всех экранов выполняется в ЛР5.
 
-## Структура (упрощённая Feature-Sliced Design)
+## Безопасность и совместимость
 
-```text
-src/
-├── app/
-│   ├── layout/AppShell.tsx       # Шапка, адаптивная навигация, Drawer
-│   └── navigation.ts            # Список пунктов меню
-├── pages/
-│   ├── HomePage.tsx             # Главная, счётчики и последние объявления
-│   ├── AnimalsPage.tsx          # Каталог и фильтры
-│   ├── AnimalDetailsPage.tsx    # Подробности объявления по ID из URL
-│   ├── CreateAnimalPage.tsx     # Представление формы
-│   ├── SearchPhotoPage.tsx      # Демонстрационный поиск по виду
-│   └── NotFoundPage.tsx         # Неизвестный маршрут
-├── features/
-│   ├── animal-search/ui/AnimalFilters.tsx     # Фильтры пользователя
-│   ├── animal-create/model/useAnimalForm.ts  # Валидация, отправка, фото
-│   └── photo-search/model/usePhotoPreview.ts # Загрузка и preview
-├── entities/animal/
-│   ├── model/animalStore.ts     # Тип Animal, данные, localStorage
-│   └── ui/AnimalCard.tsx        # Переиспользуемая карточка
-├── shared/
-│   ├── lib/useAnimals.ts        # Загрузка данных/ошибка/повтор
-│   ├── lib/prepareImage.ts      # Масштабирование Canvas, JPEG
-│   └── ui/DataState.tsx         # Загрузка, ошибка, пустые результаты
-├── data/animals.ts             # Совместимость с импортами из ЛР1
-├── App.tsx                     # Объявление маршрутов
-└── main.tsx                    # BrowserRouter, React root (не менялся)
-```
+* Регистрация: `POST /api/auth/register`; вход: `POST /api/auth/login`.
+* `access_token` — JWT HS256 (по умолчанию 15 минут), `refresh_token` — криптографически случайный непрозрачный токен (7 дней), в БД хранится только SHA-256-хеш refresh-токена.
+* Пароли хешируются Argon2id. `/api/auth/refresh` одноразово меняет refresh-токен; повторное использование отвергается. `/api/auth/logout` отзывает текущую refresh-сессию.
+* Публичные запросы: GET объявлений и GET /health. Создание/изменение/удаление животных и персональные данные требуют JWT; чужие записи не разрешены.
+* В учебном frontend refresh-токен находится в sessionStorage, access-токен — в памяти. Для production рекомендуется HttpOnly Secure cookie, HTTPS, CSP и управление сеансами. Уже выданный JWT access после выхода действителен до окончания короткого срока, но refresh-токен отзывается.
+* Если у вас остался пользователь из ЛР2 без пароля, он не сможет войти, пока ему локально не установят пароль. Из папки backend: `python scripts/set_legacy_password.py --email старый@example.com`, после чего пароль вводится скрытно. Скрипт предназначен только для владельца локальной базы.
 
-Это упрощённая структура FSD: `app` — настройка приложения, `pages` — экраны, `features` — пользовательские действия, `entities` — предметная область, `shared` — общий код. Полное соблюдение FSD не требуется по методичке.
+## Что показать на защите
 
-## Динамическое поведение
-
-- **Поиск в каталоге:** `useState`, `filter`, `some`, `includes`; добавлены фильтры вида и статуса и сброс.
-- **Создание:** значения контролируемой формы, проверка обязательных полей и допустимого формата/размера фото; `Collapse` для сообщений об ошибке.
-- **Загрузка:** `useAnimals` асинхронно читает данные из браузера с небольшой демонстрационной задержкой; состояния `loading`, `error`, `empty`; `DataState` показывает индикатор, сообщение и кнопку повтора. При повреждённом JSON — видимая ошибка.
-- **Анимация:** `Fade` при появлении результатов и CSS-поднятие карточки при наведении; предусмотрен `prefers-reduced-motion`.
-- **Повторное использование:** `AnimalCard` отображается на главной, в каталоге и в поиске по виду.
-- **Маршрутизация:** пути из ЛР1 сохранены: `/`, `/animals`, `/animals/:id`, `/create`, `/search`, `*`.
-- **Сохранение:** ключ `lostpets-animals-v1` сохранён, поэтому пользовательские объявления ЛР1 остаются доступными.
-
-Серверный API **не подключается** в этой лабораторной: методичка допускает демонстрационные данные для проверки динамического поведения. Подключение backend ЛР2 возможно в следующем этапе проекта. Поиск по фотографии пока означает подбор по выбранному виду животного, без сравнения изображений.
-
-## Пользовательские сценарии для проверки и скриншотов
-
-1. `/` — главная, карточки и счётчики.
-2. `/animals` — ввести «Москва», проверить результаты и пустую выдачу; использовать фильтры и «Сбросить».
-3. `/animals/2` — подробности Рекса; `/animals/999` — сообщение «Объявление не найдено»; `/wrong` — 404.
-4. `/create` — нажать «Опубликовать» без данных, сделать скриншот ошибки; заполнить форму, выбрать фото, сохранить и проверить переход.
-5. `/search` — выбрать фото, вид животного и показать результаты.
-6. Изменить ширину окна до мобильной: проверить кнопку меню и Drawer.
-7. В DevTools → Application → Local Storage изменить `lostpets-animals-v1` на повреждённый JSON, обновить каталог: проверить ошибку и кнопку повторения. После проверки вернуть корректные данные или удалить только этот ключ (локальные объявления будут потеряны).
-
-**Скриншоты изменённых экранов нужно сделать при запуске на компьютере** и положить в `docs/screenshots/` для сдачи; в архив не включены вымышленные изображения.
-
-## Для защиты
-
-- `main.tsx`: инициализация React, `BrowserRouter`.
-- `App.tsx`: `Route` связывает URL с компонентом; `:id` — динамический параметр.
-- `AnimalDetailsPage.tsx`: `useParams()` получает строковый ID, `Number()` преобразует тип, `find()` ищет объект.
-- `useAnimalForm.ts`: отделение поведения формы от отображения, валидация и сохранение.
-- `AnimalCard.tsx`: общий компонент вместо трёх повторяющихся карточек.
-- `useAnimals.ts`: состояния загрузки/ошибки/успеха/отсутствия данных; имитация асинхронного чтения демонстрационных данных.
-- `animalStore.ts`: данные предметной области и сохранение в localStorage.
+1. Форма регистрации в React → авторизованный профиль.
+2. Swagger: `POST /api/auth/login` → 200 и пару токенов (сами токены на скрине закройте).
+3. Swagger: `GET /api/auth/me` без Bearer → 401, с Bearer → 200.
+4. pgAdmin: `SELECT u.id,u.email,c.password_hash FROM users u JOIN user_credentials c ON c.user_id=u.id;` (виден Argon2id-хеш, а не пароль).
+5. Swagger: `POST /api/auth/refresh` → новая пара; повторно старый refresh → 401.
+6. Выход из React и повторное использование отозванного refresh → 401.
+7. Второй пользователь пытается PATCH чужое объявление → 403.
+8. Терминал с `pytest -q` (5 тестов).
