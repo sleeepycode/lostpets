@@ -1,7 +1,7 @@
-# LostPets — ЛР4. Аутентификация и авторизация
+# LostPets — ЛР5. Интеграция frontend и backend
 
 Содержимое ZIP: `backend/` (Python FastAPI, SQLAlchemy, PostgreSQL, PyJWT, Argon2id), `frontend/` (React, TypeScript, Vite, MUI).
-Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab4`.
+Распакуйте архив в отдельную папку, например `C:\Projects\LostPets_Lab5`.
 
 ## Сначала PostgreSQL
 
@@ -10,7 +10,7 @@
 В psql под администратором создайте базу (роль `lostpets` из ЛР2 должна уже существовать):
 
 ```sql
-CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
+CREATE DATABASE lostpets_lab5 OWNER lostpets ENCODING 'UTF8';
 ```
 
 Если роль ещё не существует, сначала выполните `CREATE ROLE lostpets WITH LOGIN PASSWORD 'ваш_пароль';`. Никогда не загружайте секреты и реальные пароли в Git. Можно также указать существующую базу `lostpets` в `.env`: структура прежних таблиц сохраняется, дополнительные таблицы аутентификации будут созданы автоматически.
@@ -18,7 +18,7 @@ CREATE DATABASE lostpets_lab4 OWNER lostpets ENCODING 'UTF8';
 ## Backend — PowerShell (первый терминал)
 
 ```powershell
-cd C:\Projects\LostPets_Lab4\backend
+cd C:\Projects\LostPets_Lab5\backend
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 Copy-Item .env.example .env
@@ -36,7 +36,7 @@ py -c "import secrets; print(secrets.token_urlsafe(48))"
 ## Frontend — PowerShell (второй терминал)
 
 ```powershell
-cd C:\Projects\LostPets_Lab4\frontend
+cd C:\Projects\LostPets_Lab5\frontend
 npm install
 npm run dev
 ```
@@ -57,7 +57,7 @@ npm run dev
 npm run build
 ```
 
-Формы авторизации и защищённые маршруты работают с FastAPI. Остальные экраны объявлений на этом этапе ещё используют localStorage из ЛР3 — это сделано намеренно; подключение всех экранов выполняется в ЛР5.
+Каталог, подробности, создание, изменение, удаление и профиль используют настоящие API-запросы к PostgreSQL. Демонстрационные объявления и localStorage как источник данных удалены. Поиск по фото остаётся демонстрационной фильтрацией по виду, но его результаты берутся из PostgreSQL.
 
 ## Безопасность и совместимость
 

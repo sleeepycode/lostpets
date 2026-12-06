@@ -1,11 +1,13 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.core.security import jwt_key
 from app.db.database import Base, get_engine
 from app import models  # noqa: F401: register SQLAlchemy models
 from app.api.auth import router as auth_router
+from app.api.photos import router as photos_router, UPLOAD_DIR
 from app.api.users import router as users_router
 from app.api.animals import router as animals_router
 
@@ -19,7 +21,8 @@ async def lifespan(app: FastAPI):
 
 
 settings = get_settings()
-app = FastAPI(title=settings.app_name, version='4.0.0', lifespan=lifespan)
+app = FastAPI(title=settings.app_name, version='5.0.0', lifespan=lifespan)
+app.mount('/media', StaticFiles(directory=str(UPLOAD_DIR)), name='media')
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -35,5 +38,6 @@ def health():
 
 
 app.include_router(auth_router, prefix='/api')
+app.include_router(photos_router, prefix='/api')
 app.include_router(users_router, prefix='/api')
 app.include_router(animals_router, prefix='/api')

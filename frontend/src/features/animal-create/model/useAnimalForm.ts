@@ -2,11 +2,13 @@ import { useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { useNavigate } from 'react-router'
 import type { Animal } from '../../../entities/animal/model/animalStore'
-import { createAnimal } from '../../../entities/animal/model/animalStore'
 import { prepareImage } from '../../../shared/lib/prepareImage'
+import { addAnimal, uploadImage } from '../../../shared/api/animals'
+import { useAuth } from '../../../app/auth/AuthProvider'
 
-// Хук отвечает за действия пользователя, страница — за отображение формы.
+/** Controlled form + validated photo, persisted in PostgreSQL via FastAPI. */
 export function useAnimalForm() {
+  const {request} = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [type, setType] = useState<Animal['type']>('Кошка')
@@ -22,53 +24,36 @@ export function useAnimalForm() {
     if (!file) return
     setError('')
     setPhoto('')
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Допустимы только JPG, PNG и WebP.')
-      event.target.value = ''
-      return
+    if (!['image/jpeg','image/png','image/webp'].includes(file.type)) {
+      setError('Допустимы только JPG, PNG и WebP.'); event.target.value = ''; return
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError('Размер фотографии не должен превышать 5 МБ.')
-      event.target.value = ''
-      return
+      setError('Размер фото не должен превышать 5 МБ.'); event.target.value = ''; return
     }
     setProcessing(true)
-    try {
-      setPhoto(await prepareImage(file))
-    } catch {
-      setError('Не удалось обработать фотографию.')
-      event.target.value = ''
-    } finally {
-      setProcessing(false)
-    }
+    try {setPhoto(await prepareImage(file))}
+    catch {setError('Не удалось обработать фотографию.'); event.target.value=''}
+    finally {setProcessing(false)}
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (processing) return
     setError('')
     if (!name.trim() || !city.trim() || !description.trim()) {
-      setError('Заполните кличку, город и описание.')
-      return
+      setError('Заполните кличку, город и описание.'); return
     }
-    if (!photo) {
-      setError('Добавьте фотографию животного.')
-      return
-    }
-    if (processing) return
+    if (!photo) {setError('Добавьте фотографию животного.'); return}
+    setProcessing(true)
     try {
-      const animal = createAnimal({
-        name: name.trim(), type, status, city: city.trim(), description: description.trim(),
-        icon: type === 'Кошка' ? '🐈' : '🐕', photo,
-      })
+      const photo_url = await uploadImage(request, photo)
+      const animal = await addAnimal(request, {name:name.trim(),type,status,city:city.trim(),
+        description:description.trim(),photo_url})
       navigate(`/animals/${animal.id}`)
-    } catch {
-      setError('Не удалось сохранить объявление. Возможно, хранилище браузера заполнено.')
-    }
+    } catch (e) {setError(e instanceof Error ? e.message : 'Ошибка сохранения объявления')}
+    finally {setProcessing(false)}
   }
 
-  return {
-    name, setName, type, setType, status, setStatus,
-    city, setCity, description, setDescription,
-    photo, error, processing, handlePhoto, handleSubmit,
-  }
+  return {name,setName,type,setType,status,setStatus,city,setCity,description,setDescription,
+    photo,error,processing,handlePhoto,handleSubmit}
 }

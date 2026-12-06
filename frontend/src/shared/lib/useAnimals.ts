@@ -1,49 +1,28 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getAnimals, STORAGE_KEY } from '../../entities/animal/model/animalStore'
+import { useAuth } from '../../app/auth/AuthProvider'
+import { fetchAnimals } from '../api/animals'
 import type { Animal } from '../../entities/animal/model/animalStore'
 
-/** Демонстрационная асинхронная загрузка. В ЛР3 backend не обязателен.
- * В будущем здесь можно заменить чтение localStorage на fetch('/api/animals').
- */
+/** Real network-backed loading. All successful results originate in PostgreSQL. */
 export function useAnimals() {
+  const {request} = useAuth()
   const [animals, setAnimals] = useState<Animal[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [refreshIndex, setRefreshIndex] = useState(0)
+  const [version, setVersion] = useState(0)
 
-  const retry = useCallback(() => {
-    setLoading(true)
-    setError('')
-    setRefreshIndex((value) => value + 1)
-  }, [])
-
+  const retry = useCallback(() => setVersion(v => v + 1), [])
   useEffect(() => {
     let active = true
-    // Имитация задержки позволяет показать реальное состояние загрузки в прототипе.
-    const timer = window.setTimeout(() => {
-      if (!active) return
-      try {
-        // Ошибка повреждённого JSON показывается пользователю, а не замалчивается.
-        const raw = localStorage.getItem(STORAGE_KEY)
-        if (raw) {
-          const parsed: unknown = JSON.parse(raw)
-          if (!Array.isArray(parsed)) throw new Error('Некорректный формат сохранённых объявлений')
-        }
-        setAnimals(getAnimals())
-        setError('')
-      } catch {
-        setAnimals([])
-        setError('Не удалось загрузить объявления из хранилища браузера.')
-      } finally {
-        setLoading(false)
-      }
-    }, 250)
+    setLoading(true)
+    setError('')
+    void fetchAnimals(request).then(result => {
+      if (active) setAnimals(result)
+    }).catch((e: unknown) => {
+      if (active) {setAnimals([]); setError(e instanceof Error ? e.message : 'Ошибка загрузки объявлений')}
+    }).finally(() => {if (active) setLoading(false)})
+    return () => {active = false}
+  }, [request, version])
 
-    return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [refreshIndex])
-
-  return { animals, loading, error, retry }
+  return {animals, loading, error, retry}
 }
